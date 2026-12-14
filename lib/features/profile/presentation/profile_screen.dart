@@ -5,6 +5,9 @@ import '../../../core/security/biometric_service.dart';
 import '../../../core/security/secure_storage.dart';
 import 'auth_provider.dart';
 
+import 'package:go_router/go_router.dart';
+import '../../../app/router/app_router.dart';
+
 class ProfileScreen extends ConsumerWidget {
   const ProfileScreen({super.key});
 
@@ -35,7 +38,38 @@ class ProfileScreen extends ConsumerWidget {
               style: Theme.of(context).textTheme.titleLarge,
             ),
           ),
-          const SizedBox(height: 32),
+          const SizedBox(height: 24),
+          Card(
+            child: Column(
+              children: [
+                ListTile(
+                  leading: const Icon(Icons.account_balance_wallet_outlined),
+                  title: const Text('Akun Keuangan'),
+                  subtitle: const Text('Kelola akun & saldo awal'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => context.push(Routes.accounts),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.category_outlined),
+                  title: const Text('Kategori'),
+                  subtitle: const Text('Atur kategori pemasukan & pengeluaran'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => context.push(Routes.categories),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.label_outline),
+                  title: const Text('Tag'),
+                  subtitle: const Text('Kelola label transaksi'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => context.push(Routes.tags),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+
           const Divider(),
           _BiometricTile(profileId: profile.id),
           ListTile(

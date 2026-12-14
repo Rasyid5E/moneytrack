@@ -153,6 +153,13 @@ void main() {
       Routes.home,
       Routes.profile,
       Routes.createWorkspace,
+      Routes.accounts,
+      Routes.accountNew,
+      '/accounts/abc/edit',
+      Routes.categories,
+      Routes.categoryNew,
+      '/categories/abc/edit',
+      Routes.tags,
       '/db-test',
     ]) {
       router.go(route);

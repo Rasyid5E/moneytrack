@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
+import '../../../core/database/seed.dart';
 
 import '../../../core/database/app_database.dart';
 import '../../../core/database/database_provider.dart';
@@ -57,6 +58,7 @@ class WorkspaceRepository {
               joinedAt: DateTime.now(),
             ),
           );
+      await seedDefaultCategories(_db, id);
     });
 
     return (_db.select(

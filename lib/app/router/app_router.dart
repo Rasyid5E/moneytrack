@@ -16,7 +16,19 @@ import '../../features/profile/presentation/profile_screen.dart';
 import '../../features/dashboard/presentation/db_smoke_test_screen.dart';
 import 'package:flutter/foundation.dart';
 
+import '../../features/accounts/presentation/account_form_screen.dart';
+import '../../features/accounts/presentation/account_list_screen.dart';
+import '../../features/categories/presentation/category_form_screen.dart';
+import '../../features/categories/presentation/category_list_screen.dart';
+import '../../features/categories/presentation/tag_management_screen.dart';
+
 class Routes {
+  static const String accounts = '/accounts';
+  static const String accountNew = '/accounts/new';
+  static const String categories = '/categories';
+  static const String categoryNew = '/categories/new';
+  static const String tags = '/tags';
+
   Routes._();
   static const String splash = '/';
   static const String welcome = '/welcome';
@@ -73,7 +85,13 @@ final routerProvider = Provider<GoRouter>((ref) {
           _allowed(location, const [Routes.createWorkspace])
               ? null
               : Routes.createWorkspace,
-        AuthReady() => _allowed(location, _mainAppRoutes) ? null : Routes.home,
+        AuthReady() =>
+          (_allowed(location, _mainAppRoutes) ||
+                  RegExp(
+                    r'^/(accounts|categories)/[^/]+/edit$',
+                  ).hasMatch(location))
+              ? null
+              : Routes.home,
       };
     },
     routes: [
@@ -101,6 +119,39 @@ final routerProvider = Provider<GoRouter>((ref) {
           path: '/db-test',
           builder: (_, __) => const DbSmokeTestScreen(),
         ),
+      GoRoute(
+        path: Routes.accounts,
+        builder: (_, __) => const AccountListScreen(),
+        routes: [
+          GoRoute(path: 'new', builder: (_, __) => const AccountFormScreen()),
+          GoRoute(
+            path: ':id/edit',
+            builder: (_, state) =>
+                AccountFormScreen(accountId: state.pathParameters['id']),
+          ),
+        ],
+      ),
+      GoRoute(
+        path: Routes.categories,
+        builder: (_, __) => const CategoryListScreen(),
+        routes: [
+          GoRoute(
+            path: 'new',
+            builder: (_, state) => CategoryFormScreen(
+              initialType: state.uri.queryParameters['type'],
+            ),
+          ),
+          GoRoute(
+            path: ':id/edit',
+            builder: (_, state) =>
+                CategoryFormScreen(categoryId: state.pathParameters['id']),
+          ),
+        ],
+      ),
+      GoRoute(
+        path: Routes.tags,
+        builder: (_, __) => const TagManagementScreen(),
+      ),
       // Main app — 5 tab
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) =>
@@ -168,6 +219,11 @@ const _mainAppRoutes = <String>[
   Routes.home,
   Routes.createWorkspace,
   if (kDebugMode) '/db-test',
+  Routes.accounts,
+  Routes.accountNew,
+  Routes.categories,
+  Routes.categoryNew,
+  Routes.tags,
   Routes.transactions,
   Routes.budget,
   Routes.reports,
