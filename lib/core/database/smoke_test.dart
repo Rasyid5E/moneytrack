@@ -10,7 +10,9 @@ Future<String> runDatabaseSmokeTest(AppDatabase db) async {
 
       // Insert profile
       final profileId = const Uuid().v4();
-      await db.into(db.appProfiles).insert(
+      await db
+          .into(db.appProfiles)
+          .insert(
             AppProfilesCompanion.insert(
               id: profileId,
               displayName: 'Test User',
@@ -21,7 +23,9 @@ Future<String> runDatabaseSmokeTest(AppDatabase db) async {
 
       // Insert workspace
       final wsId = const Uuid().v4();
-      await db.into(db.workspaces).insert(
+      await db
+          .into(db.workspaces)
+          .insert(
             WorkspacesCompanion.insert(
               id: wsId,
               name: 'Personal',
@@ -36,26 +40,31 @@ Future<String> runDatabaseSmokeTest(AppDatabase db) async {
       final profiles = await db.select(db.appProfiles).get();
       final workspaces = await db.select(db.workspaces).get();
 
-      buffer.writeln('4. Query  -- ${profiles.length} profile, '
-          '${workspaces.length} workspace');
+      buffer.writeln(
+        '4. Query  -- ${profiles.length} profile, '
+        '${workspaces.length} workspace',
+      );
 
       // Stream (reactive)
       final streamCount = await db.select(db.appProfiles).watch().first;
       buffer.writeln('5. Reactive stream  -- ${streamCount.length} rows');
 
       if (!profiles.any((p) => p.id == profileId) ||
-          !workspaces.any((w) =>
-              w.id == wsId &&
-              w.ownerProfileId == profileId &&
-              w.currencyCode == 'IDR') ||
+          !workspaces.any(
+            (w) =>
+                w.id == wsId &&
+                w.ownerProfileId == profileId &&
+                w.currencyCode == 'IDR',
+          ) ||
           !streamCount.any((p) => p.id == profileId)) {
         throw StateError('Data tidak sesuai');
       }
 
       // Cleanup supaya bisa test ulang
       await (db.delete(db.workspaces)..where((w) => w.id.equals(wsId))).go();
-      await (db.delete(db.appProfiles)..where((p) => p.id.equals(profileId)))
-          .go();
+      await (db.delete(
+        db.appProfiles,
+      )..where((p) => p.id.equals(profileId))).go();
     });
     buffer.writeln('6. Cleanup selesai\n\nSEMUA TEST PASSED');
   } catch (e, st) {

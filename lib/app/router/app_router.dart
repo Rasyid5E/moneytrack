@@ -1,76 +1,29 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/foundation.dart';
-import '../../features/dashboard/presentation/db_smoke_test_screen.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-/// Semua definisi route aplikasi.
-///
-/// Blueprint #6: 5 tab utama  Home, Transactions, Budget, Reports, Profile.
-/// Menggunakan StatefulShellRoute supaya tiap tab punya
-/// navigation stack sendiri (misal: buka detail transaksi, pindah tab,
-/// balik lagi  tetap di detail transaksi).
-final appRouter = GoRouter(
-  initialLocation: Routes.home,
-  routes: [
-    if (kDebugMode && !kIsWeb)
-      GoRoute(path: '/db-test', builder: (_, __) => const DbSmokeTestScreen()),
-    StatefulShellRoute.indexedStack(
-      builder: (context, state, navigationShell) =>
-          AppShell(navigationShell: navigationShell),
-      branches: [
-        StatefulShellBranch(
-          routes: [
-            GoRoute(
-              path: Routes.home,
-              builder: (_, __) =>
-                  const PlaceholderScreen(title: 'Home', icon: Icons.home),
-            ),
-          ],
-        ),
-        StatefulShellBranch(
-          routes: [
-            GoRoute(
-              path: Routes.transactions,
-              builder: (_, __) => const PlaceholderScreen(
-                  title: 'Transaksi', icon: Icons.receipt_long),
-            ),
-          ],
-        ),
-        StatefulShellBranch(
-          routes: [
-            GoRoute(
-              path: Routes.budget,
-              builder: (_, __) => const PlaceholderScreen(
-                  title: 'Anggaran', icon: Icons.pie_chart),
-            ),
-          ],
-        ),
-        StatefulShellBranch(
-          routes: [
-            GoRoute(
-              path: Routes.reports,
-              builder: (_, __) => const PlaceholderScreen(
-                  title: 'Laporan', icon: Icons.bar_chart),
-            ),
-          ],
-        ),
-        StatefulShellBranch(
-          routes: [
-            GoRoute(
-              path: Routes.profile,
-              builder: (_, __) =>
-                  const PlaceholderScreen(title: 'Profil', icon: Icons.person),
-            ),
-          ],
-        ),
-      ],
-    ),
-  ],
-);
+import '../../features/dashboard/presentation/placeholder_screen.dart';
+import '../../features/onboarding/presentation/welcome_screen.dart';
+import '../../features/onboarding/presentation/create_profile_screen.dart';
+import '../../features/onboarding/presentation/pin_setup_screen.dart';
+import '../../features/onboarding/presentation/pin_unlock_screen.dart';
+import '../../features/onboarding/presentation/splash_screen.dart';
+import '../../features/profile/presentation/auth_provider.dart';
+import '../../features/profile/presentation/auth_state.dart';
+import '../../features/workspace/presentation/create_workspace_screen.dart';
 
-/// Konstanta path route -- hindari hardcode string di banyak tempat.
+import '../../features/profile/presentation/profile_screen.dart';
+import '../../features/dashboard/presentation/db_smoke_test_screen.dart';
+import 'package:flutter/foundation.dart';
+
 class Routes {
   Routes._();
+  static const String splash = '/';
+  static const String welcome = '/welcome';
+  static const String createProfile = '/profile/create';
+  static const String pinSetup = '/pin-setup';
+  static const String pinUnlock = '/pin-unlock';
+  static const String createWorkspace = '/workspace/create';
   static const String home = '/home';
   static const String transactions = '/transactions';
   static const String budget = '/budget';
@@ -78,11 +31,162 @@ class Routes {
   static const String profile = '/profile';
 }
 
-/// App shell dengan bottom navigation.
+/// Router yang reaktif terhadap perubahan auth state.
+final routerProvider = Provider<GoRouter>((ref) {
+  final refreshNotifier = _RouterRefreshNotifier(ref);
+  ref.onDispose(refreshNotifier.dispose);
+
+  final router = GoRouter(
+    initialLocation: Routes.splash,
+    refreshListenable: refreshNotifier,
+    redirect: (context, state) {
+      final authAsync = ref.read(authStateProvider);
+      final location = state.matchedLocation;
+
+      // Sedang loading bootstrap → biarkan di splash
+      if (authAsync.isLoading) {
+        return location == Routes.splash ? null : Routes.splash;
+      }
+
+      // Error → tampilkan splash dengan error (atau halaman error nanti)
+      if (authAsync.hasError) {
+        return location == Routes.splash ? null : Routes.splash;
+      }
+
+      final auth = authAsync.requireValue;
+
+      return switch (auth) {
+        AuthLoading() => location == Routes.splash ? null : Routes.splash,
+        AuthNeedsOnboarding() when location == Routes.pinSetup =>
+          state.extra is String && (state.extra as String).trim().isNotEmpty
+              ? null
+              : Routes.createProfile,
+        AuthNeedsOnboarding() =>
+          _allowed(location, const [Routes.welcome, Routes.createProfile])
+              ? null
+              : Routes.welcome,
+        AuthNeedsPin() =>
+          _allowed(location, const [Routes.pinUnlock])
+              ? null
+              : Routes.pinUnlock,
+        AuthNeedsWorkspace() =>
+          _allowed(location, const [Routes.createWorkspace])
+              ? null
+              : Routes.createWorkspace,
+        AuthReady() => _allowed(location, _mainAppRoutes) ? null : Routes.home,
+      };
+    },
+    routes: [
+      GoRoute(path: Routes.splash, builder: (_, __) => const SplashScreen()),
+      GoRoute(path: Routes.welcome, builder: (_, __) => const WelcomeScreen()),
+      GoRoute(
+        path: Routes.createProfile,
+        builder: (_, __) => const CreateProfileScreen(),
+      ),
+      GoRoute(
+        path: Routes.pinSetup,
+        builder: (_, state) =>
+            PinSetupScreen(displayName: state.extra as String),
+      ),
+      GoRoute(
+        path: Routes.pinUnlock,
+        builder: (_, __) => const PinUnlockScreen(),
+      ),
+      GoRoute(
+        path: Routes.createWorkspace,
+        builder: (_, __) => const CreateWorkspaceScreen(),
+      ),
+      if (kDebugMode)
+        GoRoute(
+          path: '/db-test',
+          builder: (_, __) => const DbSmokeTestScreen(),
+        ),
+      // Main app — 5 tab
+      StatefulShellRoute.indexedStack(
+        builder: (context, state, navigationShell) =>
+            AppShell(navigationShell: navigationShell),
+        branches: [
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: Routes.home,
+                builder: (_, __) =>
+                    const PlaceholderScreen(title: 'Home', icon: Icons.home),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: Routes.transactions,
+                builder: (_, __) => const PlaceholderScreen(
+                  title: 'Transaksi',
+                  icon: Icons.receipt_long,
+                ),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: Routes.budget,
+                builder: (_, __) => const PlaceholderScreen(
+                  title: 'Anggaran',
+                  icon: Icons.pie_chart,
+                ),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: Routes.reports,
+                builder: (_, __) => const PlaceholderScreen(
+                  title: 'Laporan',
+                  icon: Icons.bar_chart,
+                ),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: Routes.profile,
+                builder: (_, __) => const ProfileScreen(),
+              ),
+            ],
+          ),
+        ],
+      ),
+    ],
+  );
+  ref.onDispose(router.dispose);
+  return router;
+});
+
+const _mainAppRoutes = <String>[
+  Routes.home,
+  Routes.createWorkspace,
+  if (kDebugMode) '/db-test',
+  Routes.transactions,
+  Routes.budget,
+  Routes.reports,
+  Routes.profile,
+];
+
+bool _allowed(String location, List<String> allowed) =>
+    allowed.contains(location);
+
+/// Bridge Riverpod → GoRouter refreshListenable.
 ///
-/// StatefulShellRoute.indexedStack memberi kita `StatefulNavigationShell`
-/// yang bisa `.goBranch(index)` -- inilah yang menghubungkan BottomNav
-/// ke navigasi nested.
+/// Setiap kali authStateProvider berubah (login, logout, dsb),
+/// router akan re-run `redirect`.
+class _RouterRefreshNotifier extends ChangeNotifier {
+  _RouterRefreshNotifier(Ref ref) {
+    ref.listen(authStateProvider, (_, __) => notifyListeners());
+  }
+}
+
 class AppShell extends StatelessWidget {
   final StatefulNavigationShell navigationShell;
   const AppShell({super.key, required this.navigationShell});
@@ -94,8 +198,6 @@ class AppShell extends StatelessWidget {
       bottomNavigationBar: NavigationBar(
         selectedIndex: navigationShell.currentIndex,
         onDestinationSelected: (index) {
-          // initialLocation=true jika user menekan tab yang sedang aktif
-          //  reset ke root branch
           navigationShell.goBranch(
             index,
             initialLocation: index == navigationShell.currentIndex,
@@ -128,50 +230,6 @@ class AppShell extends StatelessWidget {
             label: 'Profil',
           ),
         ],
-      ),
-    );
-  }
-}
-
-/// Placeholder sementara -- akan diganti per fitur di pertemuan berikutnya.
-class PlaceholderScreen extends StatelessWidget {
-  final String title;
-  final IconData icon;
-  const PlaceholderScreen({
-    super.key,
-    required this.title,
-    required this.icon,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: Text(title), actions: [
-        if (kDebugMode && !kIsWeb && title == 'Home')
-          IconButton(
-              tooltip: 'DB Smoke Test',
-              onPressed: () => context.push('/db-test'),
-              icon: const Icon(Icons.storage))
-      ]),
-      body: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 64, color: Theme.of(context).colorScheme.primary),
-            const SizedBox(height: 16),
-            Text(
-              title,
-              style: Theme.of(context).textTheme.headlineSmall,
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Coming soon di pertemuan berikutnya',
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
-            ),
-          ],
-        ),
       ),
     );
   }
